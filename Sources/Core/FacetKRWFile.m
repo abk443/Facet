@@ -199,6 +199,12 @@ static BOOL FacetIsHeapPointer(uint64_t value) {
 
 static uint64_t FacetPointerForAccess(uint64_t raw) {
     uint64_t canonical = FacetCanonicalize(raw);
+    // Classic 39-bit kernels have no MTE allocation tag in bits 59:56;
+    // those bits are sign extension. Preserving the raw PAC nibble there
+    // produces a non-canonical address (e.g. 0xf6ffff...) that the socket
+    // carrier reads as EFAULT. This mirrors SocketPreflightPointer in
+    // krw_socket.m, which only preserves the tag on 42-bit kernels.
+    if (FacetUsesClassicVA()) return canonical;
     uint64_t simple = (canonical & ~kTagMask) | (raw & kTagMask);
     if (FacetIsKernelPointer(simple)) return simple;
 
